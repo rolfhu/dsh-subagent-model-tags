@@ -4,7 +4,7 @@
 
 English | [中文](README.zh.md)
 
-A DeepSeek Harness plugin that shows each subagent's model name in the session-header subagent panels, and widens those panels from 360 px to 460 px.
+A DeepSeek Harness plugin that shows each subagent's model name in the session-header subagent panels, and shows the current model name inside a subagent conversation window.
 
 ## Screenshots
 
@@ -25,6 +25,7 @@ Inside a subagent conversation, the breadcrumb panel shows model names too:
 - Adds each subagent's model name on its row's name line in every subagent panel: the root session's subagent panel, a subagent conversation's sibling switcher, and its own children panel. The name is written as `provider/model · reasoning effort`, at every nesting level.
 - A subagent with no recorded model, and external subagents that have no local session, show `—`.
 - Widens the subagent panels to 460 px (still bounded by the window width).
+- Inside a subagent conversation, shows a **read-only model-name label** in the composer's bottom-right corner, where the model selector would sit: the subagent's current model, shown as the model's last path segment — never cut in JavaScript, the row clipping an overlong name with its own CSS ellipsis — with the full `provider/model · reasoning effort` route on hover. The root session is untouched — its native model selector stays exactly as it is — and there is no label without a recorded model.
 
 The model name comes from each subagent session's `modelSelection` projection, which the Harness records durably, so it shows what the subagent actually runs with rather than what a parent was asked for.
 
@@ -42,13 +43,14 @@ Then enable the bundle if it is switched off. The change takes effect after a pa
 - The model name is injected as text into the panel's rendered rows, so a future DSH panel change can silently stop it. The plugin writes a name onto a row only when it can pair every rendered row against a catalog it knows (the conversation's own or an ancestor's) and verify each paired row's displayed label; a panel that verifies against nothing stays untouched instead of showing a wrong model.
 - Two catalogs with identical row labels in the same order could still cross-match; in practice that requires two identical agent sets on the same chain.
 - The panel width is raised through the host's `--dsh-subagent-menu-width` variable; if the host restructures the panel, the width rule may stop applying.
-- Diagnostics: with a panel open, run `__subagentModelsDebug()` in the page console to see what the last syncs paired and why a candidate root was rejected.
+- The composer label rides the public `conversation.input.right` slot; if the host restructures the composer's tool row, the label may stop appearing. It is read-only and replaces nothing.
+- Diagnostics: with a panel open, run `__subagentModelsDebug()` in the page console to see what the last syncs paired, why a candidate root was rejected, and the last label render (`debug.label`).
 
 ## Files
 
 | File | Role |
 |---|---|
-| `client.js` | Web client module: panel widening and the two invisible seats that write model names |
+| `client.js` | Web client module: panel widening, the composer model label, and the three invisible seats that write model names |
 | `index.js` | Inert Host entry |
 | `cordis.patch.yml` | Bundle patch inserting the plugin row |
 | `locale/*.json` | Plugin display metadata in eight languages |
@@ -60,7 +62,7 @@ Then enable the bundle if it is switched off. The change takes effect after a pa
 
 ## Development
 
-The self-check loads the client module with a stub module loader, runs its factory, exercises both slot registrations, renders both components, and executes the effect bodies against a minimal fake DOM — including a panel sync where an equal-count wrong catalog root must be rejected by label verification.
+The self-check loads the client module with a stub module loader, runs its factory, exercises all three slot registrations, renders the components, and executes the effect bodies against a minimal fake DOM — including a panel sync where an equal-count wrong catalog root must be rejected by label verification, and the model label's last-segment short name and hiding rules.
 
 ```sh
 node test/selftest.cjs

@@ -22,6 +22,18 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Compact display name for the subagent-window model label: the last path
+     * segment of the model id, with no length cap — the row clips an
+     * overlong name with its own CSS ellipsis. Null when unavailable.
+     */
+    function shortModelName(model) {
+      if (typeof model !== 'string' || model === '') return null;
+      const cut = model.lastIndexOf('/');
+      const name = cut >= 0 ? model.slice(cut + 1) : model;
+      return name === '' ? null : name;
+    }
+
+    /**
      * Map every catalog child's session id to its badge text.
      * A value of null means the child is known but has no recorded model yet.
      */
@@ -317,6 +329,57 @@ window.__ModuleLoader__.load({
       return null;
     }
 
+    /**
+     * Composer tool-row seat: in a subagent conversation, shows a read-only
+     * model label where the model selector would sit (the selector
+     * deliberately covers no subagent continuation). The label shows the
+     * model's last path segment — no JS length cap, the row's own CSS
+     * ellipsis clips an overlong name — with the full
+     * `provider/model · reasoning effort` route on hover. Renders nothing in
+     * the root session, whose selector stays untouched, and nothing without
+     * a recorded selection.
+     */
+    function SubagentModelLabel(props) {
+      const useSession = props.useSession;
+      const useProjection = props.useProjection;
+      const address = useSession
+        ? useSession(session => (session.subagent && session.subagent.address) || null)
+        : null;
+      const selection = useProjection ? useProjection('modelSelection') : undefined;
+      const chosen = (selection && (selection.next || selection.lastUsed)) || null;
+      const full = chosen === null ? null : modelText(chosen);
+      const short = chosen === null ? null : shortModelName(chosen.model);
+      React.useEffect(() => {
+        if (address !== null && chosen === null && sessionsService !== null
+          && typeof props.sessionId === 'string') {
+          Promise.resolve(sessionsService.refreshProjections(props.sessionId)).catch(() => {});
+        }
+        if (address !== null && full !== null && short !== null) {
+          lastDebug = { ...lastDebug, label: {
+            sessionId: typeof props.sessionId === 'string' ? props.sessionId : null,
+            model: full,
+            shown: short,
+          } };
+        }
+        return () => {};
+      }, [address, chosen, full, short, props.sessionId]);
+      if (address === null || full === null || short === null) return null;
+      return React.createElement('span', {
+        'data-subagent-model-label': 'true',
+        title: full,
+        style: {
+          whiteSpace: 'nowrap',
+          maxWidth: '220px',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          color: 'var(--dsw-alias-label-secondary)',
+          fontSize: '12px',
+          lineHeight: '20px',
+          padding: '0 4px',
+        },
+      }, short);
+    }
+
     return {
       inject: ['slots', 'sessions'],
       apply(ctx) {
@@ -338,6 +401,11 @@ window.__ModuleLoader__.load({
           id: 'subagent-models',
           order: 15,
         }, SubagentModelsHeader));
+        ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
+          name: 'conversation.input.right',
+          id: 'subagent-model',
+          order: 0,
+        }, SubagentModelLabel));
       },
     };
   },

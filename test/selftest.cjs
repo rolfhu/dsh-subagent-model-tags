@@ -104,7 +104,7 @@ globalThis.MutationObserver = class {
 const anchorRef = { current: null }
 const effectBodies = []
 const react = {
-  createElement: (tag, props) => ({ tag, props }),
+  createElement: (tag, props, ...children) => ({ tag, props, children }),
   useRef: () => anchorRef,
   useMemo: (fn) => fn(),
   useEffect: (fn) => { effectBodies.push(fn) },
@@ -128,18 +128,23 @@ const ctx = {
   slots: {
     inject: (owner, cb) => {
       if (owner !== 'conversation.session.header.actions.subagent.footer'
-        && owner !== 'conversation.session.header.actions') throw new Error('bad owner: ' + owner)
+        && owner !== 'conversation.session.header.actions'
+        && owner !== 'conversation.input.right') throw new Error('bad owner: ' + owner)
       cb()
     },
     register: (options, component) => { registered.push([options, component]) },
   },
 }
 mod.apply(ctx)
-if (registered.length !== 2) throw new Error('slot registrations missing: ' + registered.length)
+if (registered.length !== 3) throw new Error('slot registrations missing: ' + registered.length)
 const footerEntry = registered.find(([options]) => options.name === 'conversation.session.header.actions.subagent.footer')
 const actionsEntry = registered.find(([options]) => options.name === 'conversation.session.header.actions')
+const labelEntry = registered.find(([options]) => options.name === 'conversation.input.right')
 if (!footerEntry || footerEntry[0].id !== 'subagent-models') throw new Error('bad footer slot entry')
 if (!actionsEntry || actionsEntry[0].id !== 'subagent-models') throw new Error('bad actions slot entry')
+if (!labelEntry || labelEntry[0].id !== 'subagent-model' || labelEntry[0].order !== 0) {
+  throw new Error('bad input.right slot entry')
+}
 if (typeof sandboxWindow.__subagentModelsDebug !== 'function') throw new Error('debug handle missing')
 
 // --- store state: viewed session s0 (child of p0, grandchild of g0); decoy root p0 ---
@@ -178,6 +183,44 @@ const elementTree = footerComponent({ sessionId: 's0', useSessions })
 if (!elementTree || elementTree.tag !== 'span' || elementTree.props.hidden !== true) throw new Error('footer component did not render the anchor span')
 const actionsTree = actionsComponent({ sessionId: 's0', useSessions, useSession })
 if (actionsTree !== null) throw new Error('actions component must render nothing')
+
+// --- third seat: read-only model label in the composer tool row ---
+const labelComponent = labelEntry[1]
+const useProjectionWith = (model) => (name) => name === 'modelSelection'
+  ? { lastUsed: { provider: 'impl', model, reasoningEffort: 'high' }, next: null }
+  : undefined
+const labelTree = labelComponent({
+  sessionId: 's0',
+  useSession,
+  useProjection: useProjectionWith('st/glm-5.3'),
+})
+if (!labelTree || labelTree.tag !== 'span') throw new Error('label must render a span in a subagent session')
+if (labelTree.props.title !== 'impl/st/glm-5.3 · high') {
+  throw new Error('label tooltip must carry the full route, got: ' + labelTree.props.title)
+}
+if (labelTree.children[0] !== 'glm-5.3') {
+  throw new Error('label must show the short model name, got: ' + String(labelTree.children[0]))
+}
+const longTree = labelComponent({
+  sessionId: 's0',
+  useSession,
+  useProjection: useProjectionWith('an-extremely-long-model-name'),
+})
+if (longTree.children[0] !== 'an-extremely-long-model-name') {
+  throw new Error('no JS truncation: the full last segment must render, clipping is CSS-only, got: ' + String(longTree.children[0]))
+}
+const noSelectionTree = labelComponent({
+  sessionId: 's0',
+  useSession,
+  useProjection: () => undefined,
+})
+if (noSelectionTree !== null) throw new Error('label must hide without a recorded selection')
+const rootTree = labelComponent({
+  sessionId: 'g0',
+  useSession: (selector) => selector({ subagent: null }),
+  useProjection: useProjectionWith('st/glm-5.3'),
+})
+if (rootTree !== null) throw new Error('label must not render in the root session')
 
 // --- fake open panel: a root-ancestor panel showing g0's two children ---
 const makeRow = (labelText) => {
@@ -225,6 +268,11 @@ if (debug.home.pairedRows.length !== 1 || debug.home.pairedRows[0].id !== 'c1') 
   throw new Error('home sync must pair only its own root entry: ' + JSON.stringify(debug.home.pairedRows))
 }
 if (!debug.lineage) throw new Error('debug did not record the header-actions sync')
+if (!debug.label || debug.label.sessionId !== 's0'
+  || typeof debug.label.model !== 'string' || debug.label.model === ''
+  || typeof debug.label.shown !== 'string' || debug.label.shown === '') {
+  throw new Error('debug must record the label render: ' + JSON.stringify(debug.label))
+}
 if (JSON.stringify(debug.lineage.candidateRoots) !== JSON.stringify(['s0', 'p0', 'g0'])) {
   throw new Error('ancestor chain must reach the root, got: ' + JSON.stringify(debug.lineage.candidateRoots))
 }
@@ -263,4 +311,5 @@ for (const locale of ['en', 'zh', 'ja', 'es', 'fr', 'de', 'ru', 'pt']) {
   }
 }
 console.log('client.js OK: registrations, renders, effects, ancestor-chain candidates, label verification, model names on both rows')
-console.log('manifest 1.0.0 + 8 locales OK')
+console.log('third seat OK: subagent-window model label, last-segment short name without JS truncation, root-session and no-selection hiding')
+console.log('manifest + 8 locales OK')

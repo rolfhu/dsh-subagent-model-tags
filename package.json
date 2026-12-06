@@ -1,7 +1,7 @@
 {
   "name": "@hukj/dsh-subagent-model-tags",
-  "version": "1.0.4",
-  "description": "Shows each subagent's model in the session-header subagent panels.",
+  "version": "1.1.0",
+  "description": "Shows each subagent's model in the session-header subagent panels, and a read-only model-name label in the composer of subagent conversation windows.",
   "type": "module",
   "license": "MIT",
   "repository": {
