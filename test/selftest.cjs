@@ -223,7 +223,7 @@ const rootTree = labelComponent({
 if (rootTree !== null) throw new Error('label must not render in the root session')
 
 // --- fake open panel: a root-ancestor panel showing g0's two children ---
-const makeRow = (labelText) => {
+const makeRow = (labelText, metricsWidth) => {
   const rowNode = element('div')
   const row = element('div')
   row._role = 'treeitem'
@@ -235,12 +235,21 @@ const makeRow = (labelText) => {
   content.appendChild(label)
   clickarea.appendChild(activity)
   clickarea.appendChild(content)
+  let metrics = null
+  if (metricsWidth !== undefined) {
+    metrics = element('span')
+    metrics.getBoundingClientRect = () => ({ width: metricsWidth })
+    metrics.appendChild(element('span'))
+    clickarea.appendChild(metrics)
+  }
+  const trailing = element('span')
+  clickarea.appendChild(trailing)
   row.appendChild(clickarea)
   rowNode.appendChild(row)
-  return { rowNode, row, label }
+  return { rowNode, row, label, content, metrics }
 }
 const first = makeRow('L0')
-const second = makeRow('P0')
+const second = makeRow('P0', 50)
 const panel = element('div')
 panel._panel = true
 const menuBody = element('div')
@@ -293,9 +302,38 @@ for (const [name, built] of [['L0', first], ['P0', second]]) {
   const badge = built.label.querySelector('[data-subagent-model-badge]')
   if (badge === null) throw new Error('badge missing on row ' + name)
   if (badge.textContent !== '—') throw new Error('badge on row ' + name + ' should show the no-model marker, got: ' + badge.textContent)
+  if (!String(badge.style.cssText).includes('flex:none')) {
+    throw new Error('badge on row ' + name + ' must not shrink in the line: ' + badge.style.cssText)
+  }
+  if (built.label.style.display !== 'flex' || built.label.style.justifyContent !== 'space-between'
+    || built.label.style.alignItems !== 'center') {
+    throw new Error('badge line on row ' + name + ' must be a right-aligning flex row: '
+      + JSON.stringify(built.label.style))
+  }
   if (built.label.children[0] === null || built.label.children[0].textContent !== name) {
     throw new Error('row ' + name + ' label text node must stay intact and first')
   }
+}
+
+// --- metrics columns normalized so badges line up across rows ---
+// first has no measures (reserves width on its content column); second has a
+// 50px metrics column: both right edges must line up behind one width.
+if (second.metrics.style.minWidth !== '50px') {
+  throw new Error('metrics column must normalize to the widest sub-cap width, got: '
+    + second.metrics.style.minWidth)
+}
+if (first.content.style.paddingRight !== '57px') {
+  throw new Error('a row without measures must reserve the metrics width plus the '
+    + 'clickarea gap on its content column, got: ' + first.content.style.paddingRight)
+}
+
+// An outlier wider than the cap (a long duration) joins no normalization:
+// the pass clears the styles and leaves every column at its natural width.
+second.metrics.getBoundingClientRect = () => ({ width: 90 })
+for (const effect of effectBodies) effect()()
+if (second.metrics.style.minWidth !== '' || first.content.style.paddingRight !== '') {
+  throw new Error('an over-cap outlier must clear the normalization: '
+    + JSON.stringify({ minWidth: second.metrics.style.minWidth, padding: first.content.style.paddingRight }))
 }
 
 const manifest = JSON.parse(fs.readFileSync(base + '/package.json', 'utf8'))
@@ -310,6 +348,6 @@ for (const locale of ['en', 'zh', 'ja', 'es', 'fr', 'de', 'ru', 'pt']) {
     throw new Error('locale ' + locale + ' names a missing detail file: ' + json.meta.detail)
   }
 }
-console.log('client.js OK: registrations, renders, effects, ancestor-chain candidates, label verification, model names on both rows')
+console.log('client.js OK: registrations, renders, effects, ancestor-chain candidates, label verification, model names on both rows, right-aligned badge lines')
 console.log('third seat OK: subagent-window model label, last-segment short name without JS truncation, root-session and no-selection hiding')
 console.log('manifest + 8 locales OK')

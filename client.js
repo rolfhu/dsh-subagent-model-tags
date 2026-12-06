@@ -86,7 +86,9 @@ window.__ModuleLoader__.load({
      * Place or update one row's model badge on the row's name line: inside the
      * secondary name span when the row shows a description, else inside the
      * label span. Appends after the line's text; never inserts between the
-     * host's own React children.
+     * host's own React children. The line is turned into a flex row so the
+     * text keeps the left edge and the badge pins to the line's right edge,
+     * aligning into one column across rows.
      */
     function applyBadge(row, text) {
       const area = row.querySelector(':scope > div');
@@ -101,6 +103,9 @@ window.__ModuleLoader__.load({
       if (text === undefined) {
         const stale = content.querySelector(':scope > [' + BADGE_MARK + ']');
         if (stale !== null) stale.remove();
+        line.style.display = '';
+        line.style.alignItems = '';
+        line.style.justifyContent = '';
         return;
       }
       const shown = text === null ? '—' : text;
@@ -109,15 +114,83 @@ window.__ModuleLoader__.load({
         badge = document.createElement('span');
         badge.setAttribute(BADGE_MARK, 'true');
         badge.setAttribute('aria-hidden', 'true');
-        badge.style.cssText = 'display:inline-block;margin-left:6px;padding:0 6px;'
+        badge.style.cssText = 'flex:none;padding:0 6px;'
           + 'border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);'
           + 'color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:15px;'
-          + 'font-weight:400;white-space:nowrap;vertical-align:1px;';
+          + 'font-weight:400;white-space:nowrap;';
         line.appendChild(badge);
       }
+      // The badge's line: text on the left edge, badge pinned to the right edge.
+      line.style.display = 'flex';
+      line.style.alignItems = 'center';
+      line.style.justifyContent = 'space-between';
       if (text === null) badge.removeAttribute('title');
       else badge.setAttribute('title', text);
       if (badge.textContent !== shown) badge.textContent = shown;
+    }
+
+    /**
+     * The widest metrics column the badges still align behind: sub-hour
+     * durations and token counts stay under this in every supported locale,
+     * while a longer outlier keeps its own width — its badge drifts left of
+     * the others, which is accepted.
+     */
+    const METRICS_ALIGN_MAX = 84;
+
+    /**
+     * The row's metrics column: the middle span between the content column and
+     * the trailing sidebar column — recognized by its inner metric spans, which
+     * a sidebar wrapper (a button or a check glyph) never has — or null when
+     * the row shows no measures.
+     */
+    function metricsElementOf(row) {
+      const area = row.querySelector(':scope > div');
+      if (area === null) return null;
+      const content = area.children[1];
+      if (!content || content.tagName !== 'SPAN') return null;
+      const metrics = content.nextElementSibling;
+      if (!metrics || metrics.tagName !== 'SPAN' || metrics.nextElementSibling === null) {
+        return null;
+      }
+      for (const child of metrics.children) {
+        if (child.tagName === 'SPAN') return metrics;
+      }
+      return null;
+    }
+
+    /**
+     * Give every paired row's metrics column one width — the widest that
+     * stays under METRICS_ALIGN_MAX — so the right-aligned badges line up
+     * across rows however long each duration text is. A row without measures
+     * reserves the same width on its content column instead (the clickarea's
+     * 7px gap plus the column). An outlier column wider than the cap keeps
+     * its natural width, so its badge stays out of line.
+     */
+    function alignMetricsColumns(rows) {
+      const paired = [];
+      for (const row of rows) {
+        const area = row.querySelector(':scope > div');
+        if (area === null) continue;
+        const content = area.children[1];
+        if (!content || content.tagName !== 'SPAN') continue;
+        const metrics = metricsElementOf(row);
+        if (metrics !== null && typeof metrics.getBoundingClientRect !== 'function') continue;
+        content.style.paddingRight = '';
+        if (metrics !== null) metrics.style.minWidth = '';
+        paired.push({ content, metrics });
+      }
+      if (paired.length < 2) return;
+      let target = 0;
+      for (const { metrics } of paired) {
+        if (metrics === null) continue;
+        const width = metrics.getBoundingClientRect().width;
+        if (width > target && width <= METRICS_ALIGN_MAX) target = width;
+      }
+      if (target === 0) return;
+      for (const { content, metrics } of paired) {
+        if (metrics !== null) metrics.style.minWidth = target + 'px';
+        else content.style.paddingRight = (target + 7) + 'px';
+      }
     }
 
     /** The displayed primary label a catalog entry renders on its row. */
@@ -154,6 +227,7 @@ window.__ModuleLoader__.load({
       for (const [row, entry] of pairs) {
         applyBadge(row, models.get(entry.id));
       }
+      alignMetricsColumns(pairs.map(([row]) => row));
       return pairs;
     }
 
@@ -193,6 +267,7 @@ window.__ModuleLoader__.load({
           continue;
         }
         for (const [row, entry] of pairs) applyBadge(row, models.get(entry.id));
+        alignMetricsColumns(pairs.map(([row]) => row));
         return { rootId, pairs, attempts };
       }
       return { rootId: null, pairs: [], attempts };

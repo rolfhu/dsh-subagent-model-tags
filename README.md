@@ -8,7 +8,7 @@ A DeepSeek Harness plugin that shows each subagent's model name in the session-h
 
 ## Screenshots
 
-The model name appears on the row's name line — the second line when the row shows a description:
+The model name appears right-aligned on the row's name line — the second line when the row shows a description:
 
 ![A single subagent row with the model name impl/st/glm-5.3 on the name line](https://raw.githubusercontent.com/rolfhu/dsh-subagent-model-tags/main/docs/images/one-row.png)
 
@@ -26,7 +26,8 @@ Inside a subagent conversation, the composer's bottom-right corner shows the mod
 
 ## What it does
 
-- Adds each subagent's model name on its row's name line in every subagent panel: the root session's subagent panel, a subagent conversation's sibling switcher, and its own children panel. The name is written as `provider/model · reasoning effort`, at every nesting level.
+- Adds each subagent's model name, right-aligned to the line's right edge, on its row's name line in every subagent panel: the root session's subagent panel, a subagent conversation's sibling switcher, and its own children panel. The name is written as `provider/model · reasoning effort`, at every nesting level.
+- The rows' trailing tokens/duration columns are normalized to one width (the widest sub-hour one), so the right-aligned model names line up across rows; a wider outlier column — a duration past an hour — keeps its natural width and its name sits left of the others. A row with no measures at all (e.g. external subagents) reserves the same width on its text column, so it lines up too.
 - A subagent with no recorded model, and external subagents that have no local session, show `—`.
 - Widens the subagent panels to 460 px (still bounded by the window width).
 - Inside a subagent conversation, shows a **read-only model-name label** in the composer's bottom-right corner, where the model selector would sit: the subagent's current model, shown as the model's last path segment — never cut in JavaScript, the row clipping an overlong name with its own CSS ellipsis — with the full `provider/model · reasoning effort` route on hover. The root session is untouched — its native model selector stays exactly as it is — and there is no label without a recorded model.
@@ -47,6 +48,7 @@ Then enable the bundle if it is switched off. The change takes effect after a pa
 - The model name is injected as text into the panel's rendered rows, so a future DSH panel change can silently stop it. The plugin writes a name onto a row only when it can pair every rendered row against a catalog it knows (the conversation's own or an ancestor's) and verify each paired row's displayed label; a panel that verifies against nothing stays untouched instead of showing a wrong model.
 - Two catalogs with identical row labels in the same order could still cross-match; in practice that requires two identical agent sets on the same chain.
 - The panel width is raised through the host's `--dsh-subagent-menu-width` variable; if the host restructures the panel, the width rule may stop applying.
+- The badge-line right alignment and the metrics-column normalization rely on the row's flex layout and a measured 7px column gap; a host restyle can end the normalization, leaving the columns at their natural widths and the badges out of line.
 - The composer label rides the public `conversation.input.right` slot; if the host restructures the composer's tool row, the label may stop appearing. It is read-only and replaces nothing.
 - Diagnostics: with a panel open, run `__subagentModelsDebug()` in the page console to see what the last syncs paired, why a candidate root was rejected, and the last label render (`debug.label`).
 
