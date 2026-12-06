@@ -20,6 +20,10 @@
 
 ![子代理会话的面包屑面板，每行都有模型名](https://raw.githubusercontent.com/rolfhu/dsh-subagent-model-tags/main/docs/images/breadcrumb-panel.png)
 
+进入子代理会话后，输入框右下角显示模型短名，悬停可看完整的路由与推理档位：
+
+![子代理会话的输入框右下角显示模型短名，悬停显示完整路由](https://raw.githubusercontent.com/rolfhu/dsh-subagent-model-tags/main/docs/images/model-label.png)
+
 ## 功能说明
 
 - 在会话顶部的各子代理面板中，为每个子代理的名称行追加模型名：根会话的子代理面板、子代理会话的兄弟切换面板、以及它自己的子代理面板，所有嵌套层级都生效。模型名格式为 `provider/model · 推理档位`。

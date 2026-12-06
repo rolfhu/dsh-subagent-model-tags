@@ -20,6 +20,10 @@ Inside a subagent conversation, the breadcrumb panel shows model names too:
 
 ![A subagent conversation's breadcrumb panel with model names on every row](https://raw.githubusercontent.com/rolfhu/dsh-subagent-model-tags/main/docs/images/breadcrumb-panel.png)
 
+Inside a subagent conversation, the composer's bottom-right corner shows the model's short name, with the full route and reasoning effort on hover:
+
+![A subagent conversation's composer showing the model short name in the bottom-right corner, with the full route on hover](https://raw.githubusercontent.com/rolfhu/dsh-subagent-model-tags/main/docs/images/model-label.png)
+
 ## What it does
 
 - Adds each subagent's model name on its row's name line in every subagent panel: the root session's subagent panel, a subagent conversation's sibling switcher, and its own children panel. The name is written as `provider/model · reasoning effort`, at every nesting level.
