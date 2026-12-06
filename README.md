@@ -1,6 +1,7 @@
 # dsh-subagent-model-tags
 
 [![CI](https://github.com/rolfhu/dsh-subagent-model-tags/actions/workflows/ci.yml/badge.svg)](https://github.com/rolfhu/dsh-subagent-model-tags/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@hukj/dsh-subagent-model-tags)](https://www.npmjs.com/package/@hukj/dsh-subagent-model-tags)
 
 English | [中文](README.zh.md)
 
@@ -38,7 +39,7 @@ The model name comes from each subagent session's `modelSelection` projection, w
 
 Requires DeepSeek Harness `0.2.2-rc.1` and later `0.2.x`.
 
-- **Published package**: open **Plugins** in the Web sidebar, choose **Add plugin**, and enter `@hukj/dsh-subagent-model-tags`. The Plugin Manager picks the registry through its own configuration and falls back through the configured registries.
+- **Published package**: open **Plugins** in the Web sidebar, choose **Add plugin**, and enter [`@hukj/dsh-subagent-model-tags`](https://www.npmjs.com/package/@hukj/dsh-subagent-model-tags). The Plugin Manager picks the registry through its own configuration and falls back through the configured registries.
 - **Local development**: enter the absolute path of this directory in the same dialog.
 
 Then enable the bundle if it is switched off. The change takes effect after a page refresh.

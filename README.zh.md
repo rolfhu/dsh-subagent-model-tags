@@ -1,6 +1,7 @@
 # dsh-subagent-model-tags
 
 [![CI](https://github.com/rolfhu/dsh-subagent-model-tags/actions/workflows/ci.yml/badge.svg)](https://github.com/rolfhu/dsh-subagent-model-tags/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@hukj/dsh-subagent-model-tags)](https://www.npmjs.com/package/@hukj/dsh-subagent-model-tags)
 
 [English](README.md) | 中文
 
@@ -38,7 +39,7 @@
 
 要求 DeepSeek Harness `0.2.2-rc.1` 及之后的 `0.2.x` 版本。
 
-- **已发布版本**：在 Web 侧边栏打开 **Plugins**，选择 **Add plugin**，输入 `@hukj/dsh-subagent-model-tags`。管理器会先按自身配置的 registry 查询，失败再按配置的回退 registry 依次尝试。
+- **已发布版本**：在 Web 侧边栏打开 **Plugins**，选择 **Add plugin**，输入 [`@hukj/dsh-subagent-model-tags`](https://www.npmjs.com/package/@hukj/dsh-subagent-model-tags)。管理器会先按自身配置的 registry 查询，失败再按配置的回退 registry 依次尝试。
 - **本地开发**：在同一个对话框里输入本目录的绝对路径。
 
 若插件被关闭，请在列表里启用它。改动需要刷新页面后生效。
