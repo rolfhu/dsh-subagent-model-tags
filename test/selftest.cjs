@@ -341,6 +341,10 @@ if (manifest.name !== def.id) throw new Error('manifest name must equal the clie
 if (!/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(manifest.version)) {
   throw new Error('manifest version is not semver: ' + manifest.version)
 }
+if (manifest.engines.dsh !== '>=0.2.2-rc.1 <0.5.0') {
+  throw new Error('engines.dsh must cover both the 0.2.x and 0.4.x lines, got: '
+    + JSON.stringify(manifest.engines.dsh))
+}
 for (const locale of ['en', 'zh', 'ja', 'es', 'fr', 'de', 'ru', 'pt']) {
   const json = JSON.parse(fs.readFileSync(`${base}/locale/${locale}.json`, 'utf8'))
   if (!json.meta.title || !json.meta.description) throw new Error('locale check failed: ' + locale)
