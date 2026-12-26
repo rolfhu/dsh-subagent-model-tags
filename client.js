@@ -7,6 +7,7 @@ window.__ModuleLoader__.load({
 
     let sessionsService = null;
     let lastDebug = null;
+    let remoteFace = null;
 
     /** Badge text for one recorded model selection; null when nothing is recorded. */
     function modelText(selection) {
@@ -405,14 +406,28 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Whether the host's own model selector covers continuable subagents:
+     * hosts from 0.2.3-alpha.3 expose the subagents model-selection Remote
+     * face that their selector submits through. Older hosts have no such
+     * face, so there the label below stays the only model display a subagent
+     * conversation gets.
+     */
+    function nativeSubagentSelection() {
+      return remoteFace !== null && remoteFace.subagents !== undefined
+        && typeof remoteFace.subagents.selectModelByUser === 'function';
+    }
+
+    /**
      * Composer tool-row seat: in a subagent conversation, shows a read-only
-     * model label where the model selector would sit (the selector
-     * deliberately covers no subagent continuation). The label shows the
-     * model's last path segment — no JS length cap, the row's own CSS
-     * ellipsis clips an overlong name — with the full
-     * `provider/model · reasoning effort` route on hover. Renders nothing in
-     * the root session, whose selector stays untouched, and nothing without
-     * a recorded selection.
+     * model label where the model selector would sit. A host that already
+     * gives continuable subagents their own selector (detected through the
+     * Remote face that selector submits through) gets no label for them —
+     * one-shot and unknown subagents stay uncovered there, so for them the
+     * label is the only model display. The label shows the model's last path
+     * segment — no JS length cap, the row's own CSS ellipsis clips an
+     * overlong name — with the full `provider/model · reasoning effort` route
+     * on hover. Renders nothing in the root session, whose selector stays
+     * untouched, and nothing without a recorded selection.
      */
     function SubagentModelLabel(props) {
       const useSession = props.useSession;
@@ -424,12 +439,15 @@ window.__ModuleLoader__.load({
       const chosen = (selection && (selection.next || selection.lastUsed)) || null;
       const full = chosen === null ? null : modelText(chosen);
       const short = chosen === null ? null : shortModelName(chosen.model);
+      // Where the host's own selector covers this conversation, it already
+      // shows the model: a second label would only duplicate it.
+      const covered = address !== null && address.mode === 'continuable' && nativeSubagentSelection();
       React.useEffect(() => {
         if (address !== null && chosen === null && sessionsService !== null
           && typeof props.sessionId === 'string') {
           Promise.resolve(sessionsService.refreshProjections(props.sessionId)).catch(() => {});
         }
-        if (address !== null && full !== null && short !== null) {
+        if (address !== null && full !== null && short !== null && !covered) {
           lastDebug = { ...lastDebug, label: {
             sessionId: typeof props.sessionId === 'string' ? props.sessionId : null,
             model: full,
@@ -437,8 +455,8 @@ window.__ModuleLoader__.load({
           } };
         }
         return () => {};
-      }, [address, chosen, full, short, props.sessionId]);
-      if (address === null || full === null || short === null) return null;
+      }, [address, chosen, full, short, covered, props.sessionId]);
+      if (address === null || full === null || short === null || covered) return null;
       return React.createElement('span', {
         'data-subagent-model-label': 'true',
         title: full,
@@ -460,6 +478,12 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         sessionsService = ctx.sessions;
         window.__subagentModelsDebug = () => lastDebug;
+        ctx.inject(['remote'], (scope) => {
+          scope.effect(() => {
+            remoteFace = scope.remote;
+            return () => { remoteFace = null; };
+          }, 'subagent-model: host selector probe');
+        });
         ctx.effect(() => {
           const style = document.createElement('style');
           style.textContent = '[data-subagent-panel][role="dialog"]'

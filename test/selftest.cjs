@@ -122,8 +122,10 @@ if (JSON.stringify(mod.inject) !== JSON.stringify(['slots', 'sessions'])) {
 }
 
 const registered = []
+const remoteInjections = []
 const ctx = {
   sessions: { refreshProjections: async () => {} },
+  inject: (names, callback) => { remoteInjections.push({ names, callback }) },
   effect: (fn) => { fn() },
   slots: {
     inject: (owner, cb) => {
@@ -335,6 +337,45 @@ if (second.metrics.style.minWidth !== '' || first.content.style.paddingRight !==
   throw new Error('an over-cap outlier must clear the normalization: '
     + JSON.stringify({ minWidth: second.metrics.style.minWidth, padding: first.content.style.paddingRight }))
 }
+
+// --- host selector probe: defer to the native selector where it covers ---
+// A remote face exposing subagents.selectModelByUser marks hosts from
+// 0.2.3-alpha.3, whose own selector covers continuable subagents: the label
+// must hide for them there and keep showing for one-shot subagents. Without
+// the face (older hosts) the earlier assertions already cover the label.
+const injectRemote = (remote) => {
+  const disposers = []
+  for (const { names, callback } of remoteInjections) {
+    if (names.length !== 1 || names[0] !== 'remote') {
+      throw new Error('probe must inject only the remote service: ' + JSON.stringify(names))
+    }
+    callback({ remote, effect: (fn) => { disposers.push(fn()) } })
+  }
+  return () => { for (const dispose of disposers) dispose() }
+}
+const disposeNative = injectRemote({
+  subagents: { selectModelByUser: async () => ({ ok: true, value: undefined }) },
+})
+const coveredTree = labelComponent({
+  sessionId: 's0',
+  useSession,
+  useProjection: useProjectionWith('st/glm-5.3'),
+})
+if (coveredTree !== null) {
+  throw new Error('label must hide for a continuable subagent the host selector covers')
+}
+const oneShotSession = (selector) => selector({
+  subagent: { address: { parentSessionId: 'p0', childSessionId: 's1', mode: 'one-shot' } },
+})
+const oneShotTree = labelComponent({
+  sessionId: 's1',
+  useSession: oneShotSession,
+  useProjection: useProjectionWith('st/glm-5.3'),
+})
+if (!oneShotTree || oneShotTree.tag !== 'span') {
+  throw new Error('label must keep covering a one-shot subagent beside the host selector')
+}
+disposeNative()
 
 const manifest = JSON.parse(fs.readFileSync(base + '/package.json', 'utf8'))
 if (manifest.name !== def.id) throw new Error('manifest name must equal the client module id')
