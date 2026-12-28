@@ -8,6 +8,9 @@ window.__ModuleLoader__.load({
     let sessionsService = null;
     let lastDebug = null;
     let remoteFace = null;
+    // True while the host declares the 0.3+/0.4 keyed hover-details slot.
+    // Older hosts (0.2.3) have no such slot and use the DOM fallback below.
+    let nativeHoverSlotActive = false;
 
     /** Badge text for one recorded model selection; null when nothing is recorded. */
     function modelText(selection) {
@@ -74,14 +77,18 @@ window.__ModuleLoader__.load({
      */
     function collectRows(container, entries, projections, out) {
       if (!Array.isArray(entries) || entries.length === 0) return;
-      const nodes = Array.from(container.children).filter(element =>
-        element.firstElementChild !== null
-        && element.firstElementChild.getAttribute('role') === 'treeitem');
+      // A node may be the row itself or a wrapper around it (0.2.3's dense
+      // Session panel wraps each row in a HoverCard anchor span).
+      const ownRow = element => element.getAttribute('role') === 'treeitem'
+        ? element
+        : element.querySelector('[role="treeitem"]');
+      const nodes = Array.from(container.children).filter(element => ownRow(element) !== null);
       let index = 0;
       for (const entry of entries) {
         const node = nodes[index++];
         if (node === undefined) break;
-        const row = node.firstElementChild;
+        const row = ownRow(node);
+        if (row === null) break;
         out.push([row, entry]);
         const group = node.querySelector(':scope > [role="group"]');
         if (group !== null) {
@@ -253,7 +260,7 @@ window.__ModuleLoader__.load({
      * is left alone rather than badged with guesses, and the failed attempts
      * are reported for diagnosis.
      */
-    function syncForeignPanel(panel, candidateRoots, projections, summaries, models) {
+    function pairRows(panel, candidateRoots, projections, summaries) {
       const rows = Array.from(panel.querySelectorAll('[role="treeitem"]'));
       if (rows.length === 0) return null;
       const rowLabels = rows.map(row => rowLabel(row));
@@ -280,21 +287,129 @@ window.__ModuleLoader__.load({
             entryId: mismatch[1].id, entryName: mismatch[1].name || null });
           continue;
         }
-        for (const [row, entry] of pairs) applyBadge(row, models.get(entry.id));
-        alignMetricsColumns(pairs.map(([row]) => row));
         return { rootId, pairs, attempts };
       }
       return { rootId: null, pairs: [], attempts };
+    }
+
+    function syncForeignPanel(panel, candidateRoots, projections, summaries, models) {
+      const result = pairRows(panel, candidateRoots, projections, summaries);
+      if (result === null || result.rootId === null) return result;
+      for (const [row, entry] of result.pairs) applyBadge(row, models.get(entry.id));
+      alignMetricsColumns(result.pairs.map(([row]) => row));
+      return result;
     }
 
     /** Pull missing model selections for visible paired rows. */
     function refreshMissing(pairs, projections) {
       if (sessionsService === null) return;
       for (const [, entry] of pairs) {
+        // External tasks have no local Session to refresh.
+        if (entry.mode === 'external') continue;
         const child = projections ? projections[entry.id] : undefined;
         if (child && child.values && child.values.modelSelection) continue;
         Promise.resolve(sessionsService.refreshProjections(entry.id)).catch(() => {});
       }
+    }
+
+    /** Inline style property, with a raw style-attribute fallback for CSS anchor names. */
+    function inlineStyleValue(element, camel, css) {
+      if (!element || !element.style) return '';
+      if (typeof element.style[camel] === 'string' && element.style[camel] !== '') return element.style[camel];
+      const attr = typeof element.getAttribute === 'function' ? element.getAttribute('style') : null;
+      if (typeof attr !== 'string') return '';
+      const match = attr.match(new RegExp('(?:^|;)\\s*' + css + '\\s*:\\s*([^;]+)'));
+      return match ? match[1].trim() : '';
+    }
+
+    /**
+     * The tree row a hover card belongs to. 0.2.3's HoverCard links its card
+     * to the row's wrapper through a CSS anchor name; when that metadata is
+     * absent, fall back to the row last entered by the pointer.
+     */
+    function rowForHoverCard(card, section, hoveredRow) {
+      const cardDiv = card.parentElement;
+      const anchor = cardDiv ? inlineStyleValue(cardDiv, 'positionAnchor', 'position-anchor') : '';
+      if (anchor !== '') {
+        for (const row of Array.from(section.querySelectorAll('[role="treeitem"]'))) {
+          const wrapper = row.parentElement;
+          const name = wrapper ? inlineStyleValue(wrapper, 'anchorName', 'anchor-name') : '';
+          if (name === anchor) return row;
+        }
+      }
+      if (hoveredRow !== null && typeof hoveredRow.closest === 'function'
+        && hoveredRow.closest('[data-session-panel-section="subagents"]') === section) {
+        return hoveredRow;
+      }
+      return null;
+    }
+
+    /** Direct child of the hover card that holds the usage facts, or null. */
+    function hoverFactsOf(card) {
+      for (const child of card.children) {
+        if (child.nodeType !== 1 || typeof child.querySelector !== 'function') continue;
+        if (child.querySelector('[data-fact]') !== null) return child;
+      }
+      return null;
+    }
+
+    /**
+     * Add, update, or remove the injected model line on a 0.2.3 hover card.
+     * Undefined (unpaired) and null (no recorded model) leave no line behind.
+     */
+    function applyHoverModel(card, text) {
+      const existing = card.querySelector('[data-subagent-model-hover]');
+      if (text === undefined || text === null) {
+        if (existing !== null) existing.remove();
+        return;
+      }
+      let line = existing;
+      if (line === null) {
+        line = document.createElement('div');
+        line.setAttribute('data-subagent-model-hover', 'true');
+        line.style.cssText = 'color:var(--dsw-alias-hovercard-label-secondary,var(--dsw-alias-label-secondary));'
+          + 'font-size:12px;line-height:16px;overflow-wrap:anywhere;';
+        card.insertBefore(line, hoverFactsOf(card));
+      }
+      if (line.textContent !== text) line.textContent = text;
+    }
+
+    /**
+     * DSH 0.2.3 fallback: its Session panel renders the Subagents section as
+     * a dense CatalogTree whose hover card is the shared PanelDetails factory,
+     * which carries no Session id. Pair the rendered rows with the known
+     * catalog (label-verified, like the header badges), then add the hovered
+     * row's model route to the open card. Disabled wherever the native keyed
+     * slot exists.
+     */
+    function syncLegacyHoverCards(candidateRoots, projections, summaries, models, hoveredRow, refreshPairs) {
+      if (nativeHoverSlotActive) return [];
+      const sections = Array.from(document.querySelectorAll('[data-session-panel-section="subagents"]'));
+      const applied = [];
+      for (const section of sections) {
+        const result = pairRows(section, candidateRoots, projections, summaries);
+        if (result === null || result.rootId === null) continue;
+        refreshPairs(result.pairs);
+        const cards = Array.from(document.querySelectorAll('[data-session-panel-details]'));
+        for (const card of cards) {
+          const row = rowForHoverCard(card, section, hoveredRow);
+          if (row === null) continue;
+          const pair = result.pairs.find(([candidate]) => candidate === row);
+          if (pair === undefined) continue;
+          const [, entry] = pair;
+          const title = card.firstElementChild;
+          // Guard against another section's card: its title must be this row's.
+          if (title === null || String(title.textContent || '').trim() !== expectedLabel(entry, summaries)) {
+            continue;
+          }
+          applyHoverModel(card, models.get(entry.id));
+          applied.push({
+            id: entry.id,
+            model: models.get(entry.id) === undefined ? 'unmapped' : models.get(entry.id),
+          });
+        }
+      }
+      return applied;
     }
 
     /**
@@ -379,6 +494,13 @@ window.__ModuleLoader__.load({
         return roots;
       }, [props.sessionId, address, summaries, projections]);
       React.useEffect(() => {
+        let hoveredRow = null;
+        const refreshed = new Set();
+        const refreshPairs = (pairs) => {
+          const pending = pairs.filter(([, entry]) => !refreshed.has(entry.id));
+          for (const [, entry] of pending) refreshed.add(entry.id);
+          refreshMissing(pending, projections);
+        };
         const sync = () => {
           const allPairs = [];
           const matchedRoots = [];
@@ -395,7 +517,10 @@ window.__ModuleLoader__.load({
             panelReports.push({ matchedRoot: result.rootId, attempts: result.attempts });
             for (const pair of result.pairs) allPairs.push(pair);
           }
-          return { panels: panels.length, matchedRoots, panelReports, pairs: allPairs };
+          const legacyHover = syncLegacyHoverCards(
+            candidateRoots, projections, summaries, models, hoveredRow, refreshPairs,
+          );
+          return { panels: panels.length, matchedRoots, panelReports, pairs: allPairs, legacyHover };
         };
         const result = sync();
         lastDebug = { ...lastDebug, lineage: {
@@ -404,16 +529,33 @@ window.__ModuleLoader__.load({
           panels: result.panels,
           matchedRoots: result.matchedRoots,
           panelReports: result.panelReports,
+          legacyHover: result.legacyHover,
           pairedRows: result.pairs.map(([, entry]) => ({
             id: entry.id,
             name: entry.name || null,
             model: models.get(entry.id) === undefined ? 'unmapped' : models.get(entry.id),
           })),
         } };
-        refreshMissing(result.pairs, projections);
+        refreshPairs(result.pairs);
+        const onPointerOver = (event) => {
+          const target = event && event.target;
+          if (!target || typeof target.closest !== 'function') return;
+          const row = target.closest('[role="treeitem"]');
+          if (row === null || row.closest('[data-session-panel-section="subagents"]') === null) return;
+          hoveredRow = row;
+          sync();
+        };
+        if (typeof document.addEventListener === 'function') {
+          document.addEventListener('pointerover', onPointerOver, true);
+        }
         const observer = new MutationObserver(() => { sync(); });
         observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-        return () => observer.disconnect();
+        return () => {
+          observer.disconnect();
+          if (typeof document.removeEventListener === 'function') {
+            document.removeEventListener('pointerover', onPointerOver, true);
+          }
+        };
       }, [models, candidateRoots, projections]);
       return null;
     }
@@ -556,10 +698,17 @@ window.__ModuleLoader__.load({
           id: 'subagent-model',
           order: 0,
         }, SubagentModelLabel));
-        ctx.slots.inject('conversation.session.panel.activity.item.details', () => ctx.slots.register({
-          name: 'conversation.session.panel.activity.item.details',
-          key: 'subagents',
-        }, SubagentActivityModelDetails));
+        ctx.slots.inject('conversation.session.panel.activity.item.details', () => {
+          nativeHoverSlotActive = true;
+          const dispose = ctx.slots.register({
+            name: 'conversation.session.panel.activity.item.details',
+            key: 'subagents',
+          }, SubagentActivityModelDetails);
+          return () => {
+            nativeHoverSlotActive = false;
+            if (typeof dispose === 'function') dispose();
+          };
+        });
       },
     };
   },
