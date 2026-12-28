@@ -419,6 +419,25 @@ const externalHoverTree = hoverComponent({ itemId: 'external0', useSessions: use
 if (missingHoverTree !== null || externalHoverTree !== null) {
   throw new Error('hover details must stay absent without a model and for external subagents')
 }
+const externalWithModelTree = hoverComponent({
+  itemId: 'external0',
+  useSessions: (selector) => selector({
+    projectionsBySession: {
+      root0: { values: { subagentCatalog: [{ id: 'external0', mode: 'external' }] } },
+      external0: {
+        values: {
+          modelSelection: {
+            next: { provider: 'impl', model: 'st/glm-5.3', reasoningEffort: 'high' },
+            lastUsed: null,
+          },
+        },
+      },
+    },
+  }),
+})
+if (externalWithModelTree !== null) {
+  throw new Error('hover details must never render for an external subagent even with a model record')
+}
 const hoverRefreshes = []
 ctx.sessions.refreshProjections = async (sessionId) => { hoverRefreshes.push(sessionId) }
 for (const effect of effectBodies.slice(hoverEffectStart)) effect()()

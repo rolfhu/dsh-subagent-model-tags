@@ -510,7 +510,9 @@ window.__ModuleLoader__.load({
         }
         return () => {};
       }, [external, full, itemId]);
-      if (full === null) return null;
+      // An external task has no local session; gate the mode directly so a
+      // future host that records a selection for one still shows nothing.
+      if (external || full === null) return null;
       return React.createElement('div', {
         'data-subagent-model-hover': 'true',
         style: {

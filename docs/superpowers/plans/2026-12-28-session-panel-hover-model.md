@@ -39,7 +39,7 @@
 - 消费：现有 `modelText(selection) -> string|null`、`sessionsService.refreshProjections(sessionId)`。
 - 产出：`SubagentActivityModelDetails(props)`，消费字符串 `props.itemId` 与标准 `props.useSessions`，返回模型行或 `null`。
 
-- [ ] **步骤 1：写失败的测试**
+- [x] **步骤 1：写失败的测试**
 
 在自检中要求第四个注册项的名称和键分别为上述槽位与 `subagents`，并渲染组件断言：
 
@@ -54,31 +54,31 @@ JSON.stringify(refreshes) === JSON.stringify(['missing0'])
 
 同时断言完整模型名不被截断，并检查注册经过 `slots.inject`。
 
-- [ ] **步骤 2：运行测试，确认它失败**
+- [x] **步骤 2：运行测试，确认它失败**
 
 运行：`node test/selftest.cjs`（Windows 使用工作区既有的完整 Node 路径）。
 预期：FAIL，报第四个槽位注册项缺失。
 
-- [ ] **步骤 3：实现最小组件与注册**
+- [x] **步骤 3：实现最小组件与注册**
 
 在 `client.js` 中新增 `SubagentActivityModelDetails`：分别订阅目标会话的 `modelSelection` 和它是否为 external 的布尔值；`next || lastUsed` 交给 `modelText`。无模型且不 external 时，在依赖 `itemId`、模型文本和 external 标记的 effect 中刷新一次；effect 总是返回清理函数。模型行使用 `data-subagent-model-hover="true"`、secondary 主题色、12px/16px 和 `overflowWrap: 'anywhere'`，不添加语言相关标签。
 
 在 `apply` 中通过 `ctx.slots.inject` 注册 keyed 槽位，组件放在模块作用域。
 
-- [ ] **步骤 4：运行测试，确认它通过**
+- [x] **步骤 4：运行测试，确认它通过**
 
 运行同一条自检命令。
 预期：现有断言全部保留并 PASS，新增悬停详情断言 PASS。
 
-- [ ] **步骤 5：同步功能说明**
+- [x] **步骤 5：同步功能说明**
 
 在中英 README、详情文档、包描述和 8 个 locale 的 `meta.description` 中补充这一展示位置及无记录规则，然后再次运行自检，确认 JSON 与详情路径校验通过。
 
-- [ ] **步骤 6：验证运行页面并评审**
+- [x] **步骤 6：验证运行页面并评审**
 
 检查浏览器控制台无槽位错误；可以安全重载页面时实际悬停一个本地子代理和一个 external 子代理，否则明确记录未做的视觉验证。按 `dsh-doc/references/verification.md` 派一个 UI/UX 评审子代理，提供目标、代码差异和可用运行证据，处理其实质问题后重跑自检。
 
-- [ ] **步骤 7：提交**
+- [x] **步骤 7：提交**
 
 ```bash
 git add client.js test/selftest.cjs README.md README.zh.md docs locale package.json

@@ -53,7 +53,7 @@ Then enable the bundle if it is switched off. The change takes effect after a pa
 - Two catalogs with identical row labels in the same order could still cross-match; in practice that requires two identical agent sets on the same chain.
 - The panel width is raised through the host's `--dsh-subagent-menu-width` variable; if the host restructures the panel, the width rule may stop applying.
 - The badge-line right alignment and the metrics-column normalization rely on the row's flex layout and a measured 7px column gap; a host restyle can end the normalization, leaving the columns at their natural widths and the badges out of line.
-- The composer label rides the public `conversation.input.right` slot, and the Session-panel hover line rides `conversation.session.panel.activity.item.details`; if the host restructures either surface, those contributions may stop appearing. They are read-only and replace nothing.
+- The composer label rides the public `conversation.input.right` slot; the Session-panel hover line rides `conversation.session.panel.activity.item.details`, declared by `@deepseek-ai/dsh-client-ui-session-panel` 0.2.3-alpha.3 and later. On older hosts inside the supported range the hover line stays absent while the badges and the composer label keep working. If the host restructures either surface, those contributions may stop appearing. They are read-only and replace nothing.
 - Diagnostics: with a panel open, run `__subagentModelsDebug()` in the page console to see what the last syncs paired, why a candidate root was rejected, and the last label render (`debug.label`).
 
 ## Files

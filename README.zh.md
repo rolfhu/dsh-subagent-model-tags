@@ -51,7 +51,7 @@
 - 两个目录层级的显示名序列完全相同时仍可能交叉配对；实际上要求同一条链上存在两组完全相同的子代理。
 - 面板宽度通过宿主 `--dsh-subagent-menu-width` 变量提升；宿主重构面板时宽度规则可能失效。
 - 模型名右缘对齐与 metrics 列宽归一依赖行的 flex 布局与量取的 7px 列间距；宿主改版可能使归一失效，退回自然列宽、模型名不再对齐。
-- 输入框标签挂在公开的 `conversation.input.right` 槽上，会话面板悬停模型行挂在 `conversation.session.panel.activity.item.details` 上；宿主重构任一界面时，对应内容可能不再出现。它们都是只读的，不替换任何原生控件。
+- 输入框标签挂在公开的 `conversation.input.right` 槽上；会话面板悬停模型行挂在 `conversation.session.panel.activity.item.details` 上，该槽位由 `@deepseek-ai/dsh-client-ui-session-panel` 0.2.3-alpha.3 及以后声明。支持范围内更旧的宿主上悬停行静默缺席，徽章与输入框标签不受影响；宿主重构任一界面时，对应内容可能不再出现。它们都是只读的，不替换任何原生控件。
 - 调试方法：面板打开时在浏览器控制台执行 `__subagentModelsDebug()`，可以看到最近一次同步配对了什么、候选根为什么被拒绝，以及最近一次标签渲染（`debug.label`）。
 
 ## 文件说明
