@@ -25,6 +25,10 @@ Inside a subagent conversation, the composer's bottom-right corner shows the mod
 
 ![A subagent conversation's composer showing the model short name in the bottom-right corner, with the full route on hover](https://raw.githubusercontent.com/rolfhu/dsh-subagent-model-tags/main/docs/images/model-label.png)
 
+With the Session panel open, hovering a row in its **Subagents** section adds the full model route to the native hover card:
+
+![A Subagents hover card showing the subagent's model route impl/st/glm-5.3 between its name and usage](https://raw.githubusercontent.com/rolfhu/dsh-subagent-model-tags/main/docs/images/session-panel-hover-model.png)
+
 ## What it does
 
 - Adds each subagent's model name, right-aligned to the line's right edge, on its row's name line in every subagent panel: the root session's subagent panel, a subagent conversation's sibling switcher, and its own children panel. The name is written as `provider/model · reasoning effort`, at every nesting level.

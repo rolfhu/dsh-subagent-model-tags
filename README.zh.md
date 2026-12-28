@@ -25,6 +25,10 @@
 
 ![子代理会话的输入框右下角显示模型短名，悬停显示完整路由](https://raw.githubusercontent.com/rolfhu/dsh-subagent-model-tags/main/docs/images/model-label.png)
 
+打开会话面板后，将鼠标悬停在“子智能体”区域的某一行上，原生悬停卡片会显示完整的模型路由：
+
+![子智能体悬停卡片，名称与用量之间显示模型路由 impl/st/glm-5.3](https://raw.githubusercontent.com/rolfhu/dsh-subagent-model-tags/main/docs/images/session-panel-hover-model.png)
+
 ## 功能说明
 
 - 在会话顶部的各子代理面板中，在每个子代理的名称行显示模型名（右对齐到该行右缘）：根会话的子代理面板、子代理会话的兄弟切换面板、以及它自己的子代理面板，所有嵌套层级都生效。模型名格式为 `provider/model · 推理档位`。
