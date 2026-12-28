@@ -123,29 +123,39 @@ if (JSON.stringify(mod.inject) !== JSON.stringify(['slots', 'sessions'])) {
 
 const registered = []
 const remoteInjections = []
+const injectedSlots = []
 const ctx = {
   sessions: { refreshProjections: async () => {} },
   inject: (names, callback) => { remoteInjections.push({ names, callback }) },
   effect: (fn) => { fn() },
   slots: {
     inject: (owner, cb) => {
+      injectedSlots.push(owner)
       if (owner !== 'conversation.session.header.actions.subagent.footer'
         && owner !== 'conversation.session.header.actions'
-        && owner !== 'conversation.input.right') throw new Error('bad owner: ' + owner)
+        && owner !== 'conversation.input.right'
+        && owner !== 'conversation.session.panel.activity.item.details') {
+        throw new Error('bad owner: ' + owner)
+      }
       cb()
     },
     register: (options, component) => { registered.push([options, component]) },
   },
 }
 mod.apply(ctx)
-if (registered.length !== 3) throw new Error('slot registrations missing: ' + registered.length)
+if (registered.length !== 4) throw new Error('slot registrations missing: ' + registered.length)
 const footerEntry = registered.find(([options]) => options.name === 'conversation.session.header.actions.subagent.footer')
 const actionsEntry = registered.find(([options]) => options.name === 'conversation.session.header.actions')
 const labelEntry = registered.find(([options]) => options.name === 'conversation.input.right')
+const hoverEntry = registered.find(([options]) => options.name === 'conversation.session.panel.activity.item.details')
 if (!footerEntry || footerEntry[0].id !== 'subagent-models') throw new Error('bad footer slot entry')
 if (!actionsEntry || actionsEntry[0].id !== 'subagent-models') throw new Error('bad actions slot entry')
 if (!labelEntry || labelEntry[0].id !== 'subagent-model' || labelEntry[0].order !== 0) {
   throw new Error('bad input.right slot entry')
+}
+if (!hoverEntry || hoverEntry[0].key !== 'subagents') throw new Error('bad session-panel hover slot entry')
+if (!injectedSlots.includes('conversation.session.panel.activity.item.details')) {
+  throw new Error('session-panel hover entry must honor the slot declaration lifetime')
 }
 if (typeof sandboxWindow.__subagentModelsDebug !== 'function') throw new Error('debug handle missing')
 
@@ -338,6 +348,85 @@ if (second.metrics.style.minWidth !== '' || first.content.style.paddingRight !==
     + JSON.stringify({ minWidth: second.metrics.style.minWidth, padding: first.content.style.paddingRight }))
 }
 
+// --- session-panel hover details: exact itemId mapping and missing-data rules ---
+const hoverComponent = hoverEntry[1]
+const longModelName = 'this-is-a-very-long-model-name-that-must-stay-whole'
+const hoverState = {
+  projectionsBySession: {
+    root0: {
+      values: {
+        subagentCatalog: [
+          { id: 'hover0', mode: 'continuable' },
+          { id: 'hover1', mode: 'one-shot' },
+          { id: 'long0', mode: 'continuable' },
+          { id: 'missing0', mode: 'continuable' },
+          { id: 'external0', mode: 'external' },
+        ],
+      },
+    },
+    hover0: {
+      values: {
+        modelSelection: {
+          next: { provider: 'impl', model: 'st/glm-5.3', reasoningEffort: 'high' },
+          lastUsed: { provider: 'wrong', model: 'wrong/model', reasoningEffort: 'low' },
+        },
+      },
+    },
+    hover1: {
+      values: {
+        modelSelection: {
+          next: null,
+          lastUsed: { provider: 'flash', model: 'st/deepseek-flash', reasoningEffort: 'medium' },
+        },
+      },
+    },
+    long0: {
+      values: {
+        modelSelection: {
+          next: null,
+          lastUsed: { provider: 'impl', model: 'st/' + longModelName },
+        },
+      },
+    },
+    missing0: { values: {} },
+    external0: { values: {} },
+  },
+}
+const useHoverSessions = (selector) => selector(hoverState)
+const hoverEffectStart = effectBodies.length
+const hoverTree = hoverComponent({ itemId: 'hover0', useSessions: useHoverSessions })
+if (!hoverTree || hoverTree.tag !== 'div'
+  || hoverTree.children[0] !== 'impl/st/glm-5.3 · high'
+  || hoverTree.props['data-subagent-model-hover'] !== 'true') {
+  throw new Error('hover details must show the itemId session next selection in full')
+}
+if (hoverTree.props.style.color !== 'var(--dsw-alias-label-secondary)'
+  || hoverTree.props.style.overflowWrap !== 'anywhere'
+  || hoverTree.props.style.fontSize !== '12px'
+  || hoverTree.props.style.lineHeight !== '16px') {
+  throw new Error('hover details must use the host secondary-line presentation')
+}
+const otherHoverTree = hoverComponent({ itemId: 'hover1', useSessions: useHoverSessions })
+if (!otherHoverTree || otherHoverTree.children[0] !== 'flash/st/deepseek-flash · medium') {
+  throw new Error('hover details must not reuse another subagent model')
+}
+const longHoverTree = hoverComponent({ itemId: 'long0', useSessions: useHoverSessions })
+if (!longHoverTree || longHoverTree.children[0] !== 'impl/st/' + longModelName) {
+  throw new Error('hover details must preserve the complete long model route')
+}
+const missingHoverTree = hoverComponent({ itemId: 'missing0', useSessions: useHoverSessions })
+const externalHoverTree = hoverComponent({ itemId: 'external0', useSessions: useHoverSessions })
+if (missingHoverTree !== null || externalHoverTree !== null) {
+  throw new Error('hover details must stay absent without a model and for external subagents')
+}
+const hoverRefreshes = []
+ctx.sessions.refreshProjections = async (sessionId) => { hoverRefreshes.push(sessionId) }
+for (const effect of effectBodies.slice(hoverEffectStart)) effect()()
+if (JSON.stringify(hoverRefreshes) !== JSON.stringify(['missing0'])) {
+  throw new Error('hover details must refresh only the missing local projection once: '
+    + JSON.stringify(hoverRefreshes))
+}
+
 // --- host selector probe: defer to the native selector where it covers ---
 // A remote face exposing subagents.selectModelByUser marks hosts from
 // 0.2.3-alpha.3, whose own selector covers continuable subagents: the label
@@ -395,4 +484,5 @@ for (const locale of ['en', 'zh', 'ja', 'es', 'fr', 'de', 'ru', 'pt']) {
 }
 console.log('client.js OK: registrations, renders, effects, ancestor-chain candidates, label verification, model names on both rows, right-aligned badge lines')
 console.log('third seat OK: subagent-window model label, last-segment short name without JS truncation, root-session and no-selection hiding')
+console.log('session-panel hover OK: exact itemId mapping, full model route, missing-local refresh, external hiding')
 console.log('manifest + 8 locales OK')

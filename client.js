@@ -54,6 +54,19 @@ window.__ModuleLoader__.load({
       return map;
     }
 
+    /** Whether a Session-panel activity id names an external catalog leaf. */
+    function isExternalSubagent(projections, sessionId) {
+      if (projections === null || typeof projections !== 'object') return false;
+      for (const snapshot of Object.values(projections)) {
+        const entries = snapshot && snapshot.values ? snapshot.values.subagentCatalog : undefined;
+        if (!Array.isArray(entries)) continue;
+        for (const entry of entries) {
+          if (entry.id === sessionId) return entry.mode === 'external';
+        }
+      }
+      return false;
+    }
+
     /**
      * Pair each rendered row with its catalog entry by walking the panel's tree
      * structure in order, recursing through rendered (expanded) groups. Every
@@ -473,6 +486,42 @@ window.__ModuleLoader__.load({
       }, short);
     }
 
+    /**
+     * Session-panel hover body for one subagent activity. The owner supplies
+     * the exact child Session id as itemId, so no DOM or label pairing is
+     * involved. The host keeps its title, status, descriptions, and usage;
+     * this adds only the full model route between descriptions and usage.
+     */
+    function SubagentActivityModelDetails(props) {
+      const useSessions = props.useSessions;
+      const itemId = props.itemId;
+      const selection = useSessions ? useSessions(state => {
+        const child = state.projectionsBySession[itemId];
+        return child && child.values ? child.values.modelSelection : undefined;
+      }) : undefined;
+      const external = useSessions
+        ? useSessions(state => isExternalSubagent(state.projectionsBySession, itemId))
+        : false;
+      const chosen = (selection && (selection.next || selection.lastUsed)) || null;
+      const full = modelText(chosen);
+      React.useEffect(() => {
+        if (!external && full === null && sessionsService !== null && typeof itemId === 'string') {
+          Promise.resolve(sessionsService.refreshProjections(itemId)).catch(() => {});
+        }
+        return () => {};
+      }, [external, full, itemId]);
+      if (full === null) return null;
+      return React.createElement('div', {
+        'data-subagent-model-hover': 'true',
+        style: {
+          color: 'var(--dsw-alias-label-secondary)',
+          fontSize: '12px',
+          lineHeight: '16px',
+          overflowWrap: 'anywhere',
+        },
+      }, full);
+    }
+
     return {
       inject: ['slots', 'sessions'],
       apply(ctx) {
@@ -505,6 +554,10 @@ window.__ModuleLoader__.load({
           id: 'subagent-model',
           order: 0,
         }, SubagentModelLabel));
+        ctx.slots.inject('conversation.session.panel.activity.item.details', () => ctx.slots.register({
+          name: 'conversation.session.panel.activity.item.details',
+          key: 'subagents',
+        }, SubagentActivityModelDetails));
       },
     };
   },

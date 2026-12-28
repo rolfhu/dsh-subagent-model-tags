@@ -5,3 +5,5 @@
 ![A subagent conversation's breadcrumb panel with model names on every row](images/breadcrumb-panel.png)
 
 ![Inside a subagent conversation, the composer's bottom-right corner shows the model's short name with the full route and reasoning effort on hover](images/model-label.png)
+
+The Session panel adds the full model route to each Subagents hover card.

@@ -32,6 +32,7 @@ Inside a subagent conversation, the composer's bottom-right corner shows the mod
 - A subagent with no recorded model, and external subagents that have no local session, show `—`.
 - Widens the subagent panels to 460 px (still bounded by the window width).
 - Inside a subagent conversation, shows a **read-only model-name label** in the composer's bottom-right corner, where the model selector would sit: the subagent's current model, shown as the model's last path segment — never cut in JavaScript, the row clipping an overlong name with its own CSS ellipsis — with the full `provider/model · reasoning effort` route on hover. On hosts whose own selector already covers continuable subagents (0.2.3-alpha.3 and later) the label hides for them, so the native selector is never duplicated; one-shot and unknown subagents keep the label everywhere. The root session is untouched — its native model selector stays exactly as it is — and there is no label without a recorded model.
+- When the Session panel is open, hovering a row in its **Subagents** section adds that subagent's full `provider/model · reasoning effort` route to the native hover card, after its description and before token/duration usage. Local subagents without a loaded model record request one projection refresh; external subagents and subagents with no recorded model add no empty line.
 
 The model name comes from each subagent session's `modelSelection` projection, which the Harness records durably, so it shows what the subagent actually runs with rather than what a parent was asked for.
 
@@ -52,14 +53,14 @@ Then enable the bundle if it is switched off. The change takes effect after a pa
 - Two catalogs with identical row labels in the same order could still cross-match; in practice that requires two identical agent sets on the same chain.
 - The panel width is raised through the host's `--dsh-subagent-menu-width` variable; if the host restructures the panel, the width rule may stop applying.
 - The badge-line right alignment and the metrics-column normalization rely on the row's flex layout and a measured 7px column gap; a host restyle can end the normalization, leaving the columns at their natural widths and the badges out of line.
-- The composer label rides the public `conversation.input.right` slot; if the host restructures the composer's tool row, the label may stop appearing. It is read-only and replaces nothing.
+- The composer label rides the public `conversation.input.right` slot, and the Session-panel hover line rides `conversation.session.panel.activity.item.details`; if the host restructures either surface, those contributions may stop appearing. They are read-only and replace nothing.
 - Diagnostics: with a panel open, run `__subagentModelsDebug()` in the page console to see what the last syncs paired, why a candidate root was rejected, and the last label render (`debug.label`).
 
 ## Files
 
 | File | Role |
 |---|---|
-| `client.js` | Web client module: panel widening, the composer model label, and the three invisible seats that write model names |
+| `client.js` | Web client module: panel widening, the composer model label, Session-panel hover model lines, and the invisible seats that write model names |
 | `index.js` | Inert Host entry |
 | `cordis.patch.yml` | Bundle patch inserting the plugin row |
 | `locale/*.json` | Plugin display metadata in eight languages |
@@ -71,7 +72,7 @@ Then enable the bundle if it is switched off. The change takes effect after a pa
 
 ## Development
 
-The self-check loads the client module with a stub module loader, runs its factory, exercises all three slot registrations, renders the components, and executes the effect bodies against a minimal fake DOM — including a panel sync where an equal-count wrong catalog root must be rejected by label verification, and the model label's last-segment short name and hiding rules.
+The self-check loads the client module with a stub module loader, runs its factory, exercises every slot registration, renders the components, and executes the effect bodies against a minimal fake DOM — including a panel sync where an equal-count wrong catalog root must be rejected by label verification, the composer label's hiding rules, and the Session-panel hover details' exact Session-ID mapping, one-shot refresh, and external hiding rules.
 
 ```sh
 node test/selftest.cjs
