@@ -382,13 +382,82 @@ window.__ModuleLoader__.load({
      * row's model route to the open card. Disabled wherever the native keyed
      * slot exists.
      */
+    function legacyRowMatches(row, entry, summaries) {
+      const label = rowLabel(row);
+      if (label === null || label !== expectedLabel(entry, summaries)) return false;
+      const aria = typeof row.getAttribute === 'function' ? row.getAttribute('aria-label') : null;
+      if (typeof aria !== 'string' || aria === '') return true;
+      const summary = summaries ? summaries[entry.id] : undefined;
+      const hasDescription = Boolean(entry.label || (summary && summary.title));
+      if (!hasDescription) return true;
+      // With two identical descriptions, the host's aria-label carries the
+      // agent name (unique among siblings) between the title and the mode.
+      const name = entry.mode === 'continuable' || entry.mode === 'external'
+        ? (entry.name || entry.id)
+        : entry.id;
+      return aria.startsWith(label + ' ' + name + ' ') || aria === label + ' ' + name;
+    }
+
+    /**
+     * Pair the rows of a 0.2.3 Session panel's Subagents tree with their
+     * catalog entries by displayed label instead of position: the host sorts
+     * rows by activity and update time, not in catalog order. Nested groups
+     * are matched against the parent entry's own catalog.
+     */
+    function pairLegacyRows(section, candidateRoots, projections, summaries) {
+      const tree = section.querySelector('[role="tree"]');
+      if (tree === null) return null;
+      const rows = Array.from(section.querySelectorAll('[role="treeitem"]'));
+      if (rows.length === 0) return null;
+      const ownRow = element => element.getAttribute('role') === 'treeitem'
+        ? element
+        : element.querySelector('[role="treeitem"]');
+      const visit = (container, entries, pairs) => {
+        if (!Array.isArray(entries) || entries.length === 0) return false;
+        const nodes = Array.from(container.children).filter(element => ownRow(element) !== null);
+        const used = new Set();
+        for (const node of nodes) {
+          const row = ownRow(node);
+          if (row === null) return false;
+          const label = rowLabel(row);
+          if (label === null) return false;
+          let matches = entries.filter(entry => !used.has(entry.id) && label === expectedLabel(entry, summaries));
+          if (matches.length === 0) return false;
+          if (matches.length > 1) {
+            const byAria = matches.filter(entry => legacyRowMatches(row, entry, summaries));
+            if (byAria.length !== 1) return false;
+            matches = byAria;
+          }
+          const entry = matches[0];
+          used.add(entry.id);
+          pairs.push([row, entry]);
+          const group = node.querySelector(':scope > [role="group"]');
+          if (group !== null) {
+            const child = projections ? projections[entry.id] : undefined;
+            const childEntries = child && child.values ? child.values.subagentCatalog : undefined;
+            if (!visit(group, childEntries, pairs)) return false;
+          }
+        }
+        return true;
+      };
+      for (const rootId of candidateRoots) {
+        const snapshot = projections ? projections[rootId] : undefined;
+        const entries = snapshot && snapshot.values ? snapshot.values.subagentCatalog : undefined;
+        const pairs = [];
+        if (!visit(tree, entries, pairs)) continue;
+        if (pairs.length !== rows.length) continue;
+        return { rootId, pairs };
+      }
+      return null;
+    }
+
     function syncLegacyHoverCards(candidateRoots, projections, summaries, models, hoveredRow, refreshPairs) {
       if (nativeHoverSlotActive) return [];
       const sections = Array.from(document.querySelectorAll('[data-session-panel-section="subagents"]'));
       const applied = [];
       for (const section of sections) {
-        const result = pairRows(section, candidateRoots, projections, summaries);
-        if (result === null || result.rootId === null) continue;
+        const result = pairLegacyRows(section, candidateRoots, projections, summaries);
+        if (result === null) continue;
         refreshPairs(result.pairs);
         const cards = Array.from(document.querySelectorAll('[data-session-panel-details]'));
         for (const card of cards) {

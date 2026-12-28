@@ -624,13 +624,14 @@ const makeLegacyCard = (anchorName, titleText, ownerName) => {
 }
 const legacyTree = element('div')
 legacyTree.setAttribute('role', 'tree')
-const legacyRows = [
-  makeLegacyRow('Legacy One', '--dsh-hover-card-l1'),
-  makeLegacyRow('Legacy Two', '--dsh-hover-card-l2'),
-  makeLegacyRow('External Task', '--dsh-hover-card-l3'),
-  makeLegacyRow('Missing Model', '--dsh-hover-card-l4'),
-]
-for (const built of legacyRows) legacyTree.appendChild(built.node)
+const legacyRows = {
+  lc1: makeLegacyRow('Legacy One', '--dsh-hover-card-l1'),
+  lc2: makeLegacyRow('Legacy Two', '--dsh-hover-card-l2'),
+  lc3: makeLegacyRow('External Task', '--dsh-hover-card-l3'),
+  lc4: makeLegacyRow('Missing Model', '--dsh-hover-card-l4'),
+}
+// 0.2.3 renders rows sorted by activity/update time, not in catalog order.
+for (const id of ['lc2', 'lc4', 'lc1', 'lc3']) legacyTree.appendChild(legacyRows[id].node)
 const legacySection = element('div')
 legacySection.setAttribute('data-session-panel-section', 'subagents')
 legacySection.appendChild(legacyTree)
@@ -721,7 +722,7 @@ if (cardWrong.details.querySelector('[data-subagent-model-hover]') !== null) {
 // Pointer tracking covers cards without CSS-anchor-position metadata.
 const cardPointer = makeLegacyCard(undefined, 'Legacy Two', 'legacy2')
 legacyCards = [cardPointer.details]
-dispatchPointerOver(legacyRows[1].row)
+dispatchPointerOver(legacyRows.lc2.row)
 const pointerLine = cardPointer.details.querySelector('[data-subagent-model-hover]')
 if (pointerLine === null || pointerLine.textContent !== 'flash/st/deepseek-flash · medium') {
   throw new Error('0.2.3 hover sync must map a pointer-hovered row without anchor metadata')
